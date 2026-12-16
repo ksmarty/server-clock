@@ -8,10 +8,10 @@ It runs as a single container on the server, reads host metrics from a read-only
 
 Everything fits on **one screen** (refreshed every 10 s by default):
 
-- **Header** — server icon, hostname, uptime and current time.
-- **Status banner** — `ALL OK`, `WARNING`, `PROBLEM`, or `N SERVICES DOWN`.
-- **Ring gauges** — icon-labelled rings for CPU usage (with load average), memory used, fullest disk (with its mount point), and temperature (or swap when no temperature sensor is present).
-- **Down services only** — the bottom panel lists only services that are currently down or unhealthy, from Uptime Kuma monitors and Docker containers, with Lucide icons for Kuma checks vs. Docker containers. When everything is healthy it shows `ALL SERVICES UP` instead of a wall of green rows. If more than four services are down, it shows three plus `+N more`.
+- **Header** — uptime with a clock icon on the left and the current time on the right.
+- **Ring gauges** — four compact cards in one row, each with an icon-labelled ring and only the large value underneath: CPU usage, memory used, fullest disk, and temperature (or swap when no temperature sensor is present). Memory only turns amber above 95% (red above 98%); CPU warns at 75% / 90%, disk at 80% / 90% and temperature at 75°C / 85°C.
+- **Down services only** — the middle panel lists only services that are currently down or unhealthy, from Uptime Kuma monitors and Docker containers, with Lucide icons for Kuma checks vs. Docker containers. When everything is healthy it shows `ALL SERVICES UP` instead of a wall of green rows. If more than five services are down, it shows four plus `+N more`.
+- **Status banner (bottom)** — `ALL OK`, `WARNING`, `PROBLEM`, or `N SERVICES DOWN`.
 
 The screen is drawn at 4× resolution and downsampled (antialiased) before JPEG encoding, and icons come from [Lucide](https://lucide.dev).
 

@@ -469,9 +469,9 @@ def evaluate_health(snap: dict) -> dict:
     elif worst_disk >= 80:
         warnings.append(f"disk {worst_disk:.0f}% on {worst_mount}")
     mem = snap["mem"]
-    if mem["pct"] >= 90:
+    if mem["pct"] >= 98:
         issues.append(f"mem {mem['pct']:.0f}%")
-    elif mem["pct"] >= 80:
+    elif mem["pct"] >= 95:
         warnings.append(f"mem {mem['pct']:.0f}%")
     temp = snap.get("temp")
     if temp is not None:
