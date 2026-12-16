@@ -168,9 +168,9 @@ def _card(c: Canvas, x: float, y: float, icon: str, value: str, color: tuple,
     cw, ch = 54, 60
     cx = x + cw / 2.0
     c.rrect((x, y, x + cw, y + ch), radius=7, fill=PANEL, outline=PANEL_BORDER)
-    c.ring(cx, y + 22, 16, pct, color, width=3.5)
-    c.icon(icon, cx, y + 22, 20, MUTED)
-    c.text(cx, y + 48.5, value, "bold", 14, color, anchor="mm")
+    c.ring(cx, y + 21.5, 17, pct, color, width=3)
+    c.icon(icon, cx, y + 21.5, 18, MUTED)
+    c.text(cx, y + 49.5, value, "bold", 14, color, anchor="mm")
 
 
 def _down_items(snap: dict) -> list[tuple[str, str, str]]:
@@ -280,7 +280,7 @@ def page_screen(snap: dict, now: _dt.datetime | None = None) -> Image.Image:
     c.text(W - 8, 12, now.strftime("%H:%M"), "bold", 14, TEXT, anchor="rm")
 
     # Status banner directly under the header
-    c.rrect((5, 25, W - 5, 48), radius=8, fill=LEVEL_FILL[level], outline=color)
+    c.rrect((5, 24, W - 5, 50), radius=8, fill=LEVEL_FILL[level], outline=color)
     if level == "problem":
         label = f"{len(items)} SERVICE{'S' if len(items) != 1 else ''} DOWN" if items else "PROBLEM"
         banner_icon = "triangle-alert"
@@ -288,7 +288,7 @@ def page_screen(snap: dict, now: _dt.datetime | None = None) -> Image.Image:
         label, banner_icon = "WARNING", "triangle-alert"
     else:
         label, banner_icon = "ALL OK", "circle-check"
-    _icon_text(c, W / 2.0, 36.5, banner_icon, label, "bold", 13, color,
+    _icon_text(c, W / 2.0, 37, banner_icon, label, "bold", 13, color,
                icon_size=20, gap=6)
 
     # Compact rings across one row: CPU, memory, worst disk, temperature (or swap)
@@ -316,10 +316,10 @@ def page_screen(snap: dict, now: _dt.datetime | None = None) -> Image.Image:
     # Memory only warns above 95% (amber) / 98% (red).
     mem_col = _sev_color(mem["pct"], warn=95, crit=98)
     cards = [
-        (6, 53, "cpu", f"{cpu:.0f}%" if dcpu is not None else "--", cpu_col, cpu),
-        (64, 53, "memory-stick", f"{mem['pct']:.0f}%", mem_col, mem["pct"]),
-        (122, 53, "hard-drive", disk_val, disk_col, disk_pct),
-        (180, 53, temp_icon, temp_val, t_col, temp_pct),
+        (6, 54, "cpu", f"{cpu:.0f}%" if dcpu is not None else "--", cpu_col, cpu),
+        (64, 54, "memory-stick", f"{mem['pct']:.0f}%", mem_col, mem["pct"]),
+        (122, 54, "hard-drive", disk_val, disk_col, disk_pct),
+        (180, 54, temp_icon, temp_val, t_col, temp_pct),
     ]
     for card in cards:
         _card(c, *card)
