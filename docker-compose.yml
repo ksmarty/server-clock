@@ -1,0 +1,57 @@
+# Server Clock — single-container deployment.
+#
+#   cp .env.example .env    # set CLOCK_URL and KUMA_URL
+#   docker compose up -d
+#
+# The published multi-arch image (linux/amd64 + linux/arm64) comes from GitHub
+# Actions. Public, so no `docker login ghcr.io` is needed to pull it.
+#
+# To build from this checkout instead of pulling, comment `image:` below and
+# uncomment `build: .`.
+#
+# No `version:` key: Compose v2 ignores it.
+
+services:
+  server-clock:
+    image: ghcr.io/ksmarty/server-clock:latest
+    # build: .
+    container_name: server-clock
+    restart: unless-stopped
+
+    # The app only needs to read host metrics and upload an image to the clock;
+    # it never writes to disk.
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+
+    # Compose reads .env next to this file and interpolates ${VAR:-default}.
+    # Precedence: shell environment > .env > defaults here. Every variable the
+    # app understands is listed explicitly; see .env.example for details.
+    environment:
+      CLOCK_URL: ${CLOCK_URL:-http://clock.local}
+      KUMA_URL: ${KUMA_URL:-http://localhost:3001}
+      KUMA_PAGE: ${KUMA_PAGE:-main}
+      PAGE_INTERVAL: ${PAGE_INTERVAL:-10}
+      PAGES: ${PAGES:-}
+      CLOCK_TIMEOUT: ${CLOCK_TIMEOUT:-10}
+      RESTORE_ON_EXIT: ${RESTORE_ON_EXIT:-true}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      HOST_ROOT: /host
+      DOCKER_SOCK: /var/run/docker.sock
+
+    volumes:
+      # Host root, read-only: /host/proc, /host/sys, hostname and mounted
+      # filesystems for CPU/memory/temperature/disk statistics.
+      - /:/host:ro
+      # Docker Engine API, read-only. Host path is configurable for rootless or
+      # non-default sockets.
+      - ${DOCKER_SOCK_PATH:-/var/run/docker.sock}:/var/run/docker.sock:ro
+      # Use the server's local timezone for the clock header.
+      - /etc/localtime:/etc/localtime:ro
+
+    # Lets KUMA_URL=http://host.docker.internal:3001 reach a Kuma instance on
+    # the Docker host when it is not on this Compose network.
+    extra_hosts:
+      - "host.docker.internal:host-gateway"

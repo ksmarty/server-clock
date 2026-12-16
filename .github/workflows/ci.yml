@@ -1,0 +1,88 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# Cancel superseded runs on the same ref (a new push to a PR branch, etc.).
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Smoke tests and repository checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+
+      - name: Install dependencies
+        run: pip install "pillow>=11,<13"
+
+      - name: Compile check
+        run: python -m compileall -q app.py collector.py render.py device.py tests
+
+      - name: Smoke tests
+        run: python tests/test_smoke.py
+
+      # This repository is public. No IPv4 literals (LAN addresses, loopback
+      # literals, public IPs) belong in tracked files: every address is supplied
+      # at runtime through environment variables. Fonts are binary and skipped
+      # with -I.
+      - name: No IP addresses committed
+        run: |
+          set -euo pipefail
+          if git grep -nIE '([0-9]{1,3}\.){3}[0-9]{1,3}' -- . ':!fonts'; then
+            echo "::error::IPv4 address literal found in tracked files — use environment variables and placeholders instead."
+            exit 1
+          fi
+
+      - name: Preview renders from a clean checkout
+        run: python app.py --preview preview/
+
+  docker:
+    name: Docker build and smoke
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Buildx
+        uses: docker/setup-buildx-action@v4
+
+      # No push: this proves the Dockerfile still builds from a clean checkout.
+      # The multi-arch publish lives in docker-publish.yml.
+      - name: Build image
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          platforms: linux/amd64
+          push: false
+          load: true
+          tags: server-clock:ci
+          build-args: |
+            VERSION=ci
+            REVISION=${{ github.sha }}
+            SOURCE_URL=https://github.com/${{ github.repository }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      # Renders the sample pages inside the image, so a missing font or Pillow
+      # module fails CI rather than the first push to a clock.
+      - name: Render pages inside the image
+        run: docker run --rm server-clock:ci python app.py --preview /tmp/preview
+
+      - name: Validate compose file
+        run: docker compose config >/dev/null

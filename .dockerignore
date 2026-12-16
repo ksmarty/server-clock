@@ -1,0 +1,38 @@
+# Build context for the Server Clock image. Everything the build needs is
+# app.py, collector.py, render.py, device.py and fonts/; everything else is
+# noise, generated output or a secret.
+
+# Generated previews / local runtime output
+preview/
+preview-edge/
+
+# Secrets — never bake a .env into the image
+.env
+.env.*
+!.env.example
+
+# Version control / CI
+.git
+.github
+.gitignore
+
+# Container plumbing itself
+docker-compose*.yml
+Dockerfile*
+.dockerignore
+install.sh
+
+# Tests and docs
+tests/
+README.md
+LICENSE
+VERSION
+
+# Python / editor / OS noise
+__pycache__/
+*.pyc
+*.pyo
+.DS_Store
+.idea
+.vscode
+*.log
