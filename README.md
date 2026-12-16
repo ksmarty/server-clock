@@ -1,20 +1,19 @@
 # Server Clock
 
-A small always-on monitor for your Linux server that renders 240×240 dashboard pages and pushes them to a SmallTV Ultra clock using the same photo-album protocol as [TokenTV](https://github.com/click6067-ship-it/token-tv) (no firmware flashing, no cloud account, no Claude Code).
+A small always-on monitor for your Linux server that renders a single 240×240 dashboard screen and pushes it to a SmallTV Ultra clock using the same photo-album protocol as [TokenTV](https://github.com/click6067-ship-it/token-tv) (no firmware flashing, no cloud account, no Claude Code).
 
 It runs as a single container on the server, reads host metrics from a read-only mount, talks to the local Docker Engine API and a public Uptime Kuma status page, and uploads a JPEG to the clock over your LAN.
 
-## Pages (rotate every 10 s by default)
+## What it shows
 
-| Page | Contents |
-|---|---|
-| **Server status** | Overall OK / WARNING / PROBLEM banner, hostname, uptime, at-a-glance tiles for Kuma, Docker, worst disk, CPU, memory, temperature |
-| **Uptime Kuma** | Every monitor on the public status page: state dot, 24 h uptime %, DOWN highlighted; paginated 8 per page |
-| **Docker** | Running/total count, problems highlighted first (exited, unhealthy, restarting), status per container; paginated 8 per page |
-| **Disk** | Each real host filesystem: mount point, % used, free/total, colour-coded bar; paginated 4 per page |
-| **System** | CPU % with load averages, memory, swap, temperature, uptime, network throughput (↓/↑) |
+Everything fits on **one screen** (refreshed every 10 s by default):
 
-If Uptime Kuma or Docker is unreachable, its page shows an UNAVAILABLE error instead of crashing. Missing temperature sensors or swap are handled gracefully.
+- **Header** — hostname, uptime and current time.
+- **Status banner** — `ALL OK`, `WARNING`, `PROBLEM`, or `N SERVICES DOWN`.
+- **Ring gauges** — CPU usage (with load average), memory used, fullest disk (with its mount point), and temperature (or swap when no temperature sensor is present).
+- **Down services only** — the bottom panel lists only services that are currently down or unhealthy, from Uptime Kuma monitors and Docker containers. When everything is healthy it shows `ALL SERVICES UP` instead of a wall of green rows. If more than four services are down, it shows three plus `+N more`.
+
+If Uptime Kuma or Docker is unreachable, it appears in the down-services panel as `offline` instead of crashing. Missing temperature sensors or swap are handled gracefully.
 
 ## Quick start (simple Docker Compose)
 
@@ -78,8 +77,7 @@ Every deployment-specific value is an environment variable; see `.env.example` f
 | `CLOCK_URL` | `http://clock.local` in compose; **required** by the app | SmallTV Ultra base URL (e.g. `http://clock.local` or a LAN address) |
 | `KUMA_URL` | `http://localhost:3001` | Uptime Kuma base URL |
 | `KUMA_PAGE` | `main` | Public status page slug |
-| `PAGE_INTERVAL` | `10` | Seconds per page |
-| `PAGES` | *(all)* | Comma-separated subset of pages: `overview,kuma,docker,disk,system` |
+| `PAGE_INTERVAL` | `10` | Seconds between screen refreshes |
 | `CLOCK_TIMEOUT` | `10` | HTTP timeout in seconds for clock calls |
 | `RESTORE_ON_EXIT` | `true` | Restore clock theme/album when the container stops |
 | `LOG_LEVEL` | `INFO` | Logging verbosity |
@@ -99,7 +97,7 @@ The clock reads the **public** Uptime Kuma status page:
 - `GET /api/status-page/<KUMA_PAGE>`
 - `GET /api/status-page/heartbeat/<KUMA_PAGE>`
 
-Make sure the status page is published and has monitors assigned (**Status Pages → your page → Edit → Add monitors**). No login or API token is needed. If the page has no monitors, the Kuma page shows "No monitors yet". Use a different slug with `KUMA_PAGE`.
+Make sure the status page is published and has monitors assigned (**Status Pages → your page → Edit → Add monitors**). No login or API token is needed. If the page has no monitors assigned, no Kuma services appear in the down-services panel until you add them. Use a different slug with `KUMA_PAGE`.
 
 ## Running from source / preview
 
@@ -107,7 +105,7 @@ Requires Python 3.10+ and Pillow (`pip install "pillow>=11,<13"`).
 
 ```bash
 CLOCK_URL=http://clock.local KUMA_URL=http://localhost:3001 python app.py
-python app.py --preview preview/        # render sample pages + contact sheet, no hardware needed
+python app.py --preview preview/        # render the sample screen, no hardware needed
 python app.py --preview-live preview/   # render live host metrics (needs HOST_ROOT/DOCKER_SOCK)
 ```
 

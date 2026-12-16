@@ -15,10 +15,9 @@ import urllib.parse
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 
-from app import filter_pages  # noqa: E402
 from collector import evaluate_health, mock_snapshot, _short_uptime  # noqa: E402
 from device import ClockError, UltraClock  # noqa: E402
-from render import encode_jpeg, render_pages  # noqa: E402
+from render import _down_services, encode_jpeg, render_pages  # noqa: E402
 
 
 class MockClock(http.server.BaseHTTPRequestHandler):
@@ -141,23 +140,28 @@ class CollectorAndRenderTest(unittest.TestCase):
         health = evaluate_health(snap)
         self.assertEqual(health["level"], "ok", health)
 
-    def test_pages_render_and_fit_clock_limit(self):
+    def test_single_screen_fits_clock_limit(self):
         pages = render_pages(mock_snapshot())
-        names = [name for name, _ in pages]
-        for expected in ("overview", "kuma", "docker", "disk", "system"):
-            self.assertTrue(any(n.startswith(expected) for n in names), expected)
-        for name, img in pages:
-            self.assertEqual(img.size, (240, 240), name)
-            data = encode_jpeg(img)
-            self.assertLessEqual(len(data), 60000, name)
-            self.assertTrue(data.startswith(b"\xff\xd8"), name)
+        self.assertEqual(len(pages), 1)
+        name, img = pages[0]
+        self.assertEqual(name, "screen")
+        self.assertEqual(img.size, (240, 240))
+        data = encode_jpeg(img)
+        self.assertLessEqual(len(data), 60000)
+        self.assertTrue(data.startswith(b"\xff\xd8"))
 
-    def test_filter_pages(self):
-        pages = render_pages(mock_snapshot())
-        picked = filter_pages(pages, "kuma,disk")
-        self.assertTrue(picked)
-        self.assertTrue(all(n.startswith(("kuma", "disk")) for n, _ in picked))
-        self.assertEqual(filter_pages(pages, ""), pages)
+    def test_only_down_services_are_listed(self):
+        snap = mock_snapshot()
+        names = [name for name, _ in _down_services(snap)]
+        self.assertEqual(names, ["Overseerr", "Plex", "bazarr", "authentik-worker"])
+        self.assertNotIn("Radarr", names)
+        self.assertNotIn("plex", names)
+
+        healthy = mock_snapshot()
+        healthy["kuma"].update({"down": 0})
+        healthy["kuma"]["monitors"] = [m for m in healthy["kuma"]["monitors"] if m["state"] != "down"]
+        healthy["docker"]["containers"] = [c for c in healthy["docker"]["containers"] if not c["bad"]]
+        self.assertEqual(_down_services(healthy), [])
 
 
 if __name__ == "__main__":

@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1.7
 #
-# Server Clock — a small monitor that renders 240x240 dashboard pages and pushes
+# Server Clock — a small monitor that renders 240x240 dashboard screen and pushes
 # them to a SmallTV Ultra clock.
 #
 #   docker build -t server-clock .

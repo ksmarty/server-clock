@@ -29,19 +29,10 @@ def env_bool(name: str, default: bool) -> bool:
     return raw.strip().lower() not in ("0", "false", "no", "off", "")
 
 
-def filter_pages(pages: list, wanted: str | None) -> list:
-    if not wanted:
-        return pages
-    keys = [k.strip().lower() for k in wanted.split(",") if k.strip()]
-    if not keys:
-        return pages
-    return [(name, img) for name, img in pages if any(name.startswith(k) for k in keys)]
-
-
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("--preview", metavar="DIR", help="render all pages with sample data into DIR and exit")
-    ap.add_argument("--preview-live", metavar="DIR", help="render all pages with live data into DIR and exit")
+    ap.add_argument("--preview", metavar="DIR", help="render the screen with sample data into DIR and exit")
+    ap.add_argument("--preview-live", metavar="DIR", help="render the screen with live data into DIR and exit")
     args = ap.parse_args()
 
     if args.preview:
@@ -72,7 +63,6 @@ def main() -> int:
     kuma_page = os.environ.get("KUMA_PAGE", "main")
     host_root = os.environ.get("HOST_ROOT", "/host")
     docker_sock = os.environ.get("DOCKER_SOCK", "/var/run/docker.sock")
-    wanted = os.environ.get("PAGES", "")
     restore_on_exit = env_bool("RESTORE_ON_EXIT", True)
 
     collector = Collector(host_root, docker_sock, kuma_url, kuma_page)
@@ -109,7 +99,6 @@ def main() -> int:
         log.warning("warm-up collect failed: %s", exc)
     time.sleep(min(2.0, interval))
 
-    idx = 0
     while True:
         started = time.monotonic()
         try:
@@ -119,11 +108,7 @@ def main() -> int:
             time.sleep(interval)
             continue
         now = dt.datetime.now()
-        pages = filter_pages(render_pages(snap, now), wanted)
-        if not pages:
-            pages = render_pages(snap, now)
-        idx %= len(pages)
-        name, img = pages[idx]
+        name, img = render_pages(snap, now)[0]
         try:
             data = encode_jpeg(img)
             if original is None:
@@ -131,12 +116,11 @@ def main() -> int:
                 original = clock.capture()
                 clock.prepare(original)
             clock.push(data)
-            log.info("page %s -> clock (%d bytes, health=%s)", name, len(data), snap["health"]["level"])
+            log.info("screen %s -> clock (%d bytes, health=%s)", name, len(data), snap["health"]["level"])
         except ClockError as exc:
             log.warning("push %s failed: %s", name, exc)
         except Exception:  # noqa: BLE001
             log.exception("unexpected error while pushing %s", name)
-        idx += 1
         elapsed = time.monotonic() - started
         time.sleep(max(0.2, interval - elapsed))
 

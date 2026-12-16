@@ -79,9 +79,9 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
-      # Renders the sample pages inside the image, so a missing font or Pillow
+      # Renders the sample screen inside the image, so a missing font or Pillow
       # module fails CI rather than the first push to a clock.
-      - name: Render pages inside the image
+      - name: Render the screen inside the image
         run: docker run --rm server-clock:ci python app.py --preview /tmp/preview
 
       - name: Validate compose files
