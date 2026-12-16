@@ -228,9 +228,16 @@ def render_pages(snap: dict, now: _dt.datetime | None = None) -> list[tuple[str,
 
 
 def encode_jpeg(img: Image.Image, max_bytes: int = 60000) -> bytes:
-    for quality in (90, 85, 80, 70, 60, 50):
+    """Encode as a baseline JPEG without chroma subsampling.
+
+    The clock shows sharp, coloured text on a dark background, where 4:2:0
+    subsampling produces visible colour fringing and block artifacts. 4:4:4
+    keeps edges crisp; quality is reduced only if the 60 KB limit requires it.
+    """
+    rgb = img.convert("RGB")
+    for quality in (100, 97, 95, 92, 90, 85, 80, 70, 60, 50):
         buf = io.BytesIO()
-        img.convert("RGB").save(buf, format="JPEG", quality=quality, optimize=True, subsampling=2)
+        rgb.save(buf, format="JPEG", quality=quality, optimize=True, subsampling=0)
         data = buf.getvalue()
         if len(data) <= max_bytes:
             return data
