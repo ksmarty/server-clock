@@ -8,10 +8,12 @@ It runs as a single container on the server, reads host metrics from a read-only
 
 Everything fits on **one screen** (refreshed every 10 s by default):
 
-- **Header** — hostname, uptime and current time.
+- **Header** — server icon, hostname, uptime and current time.
 - **Status banner** — `ALL OK`, `WARNING`, `PROBLEM`, or `N SERVICES DOWN`.
-- **Ring gauges** — CPU usage (with load average), memory used, fullest disk (with its mount point), and temperature (or swap when no temperature sensor is present).
-- **Down services only** — the bottom panel lists only services that are currently down or unhealthy, from Uptime Kuma monitors and Docker containers. When everything is healthy it shows `ALL SERVICES UP` instead of a wall of green rows. If more than four services are down, it shows three plus `+N more`.
+- **Ring gauges** — icon-labelled rings for CPU usage (with load average), memory used, fullest disk (with its mount point), and temperature (or swap when no temperature sensor is present).
+- **Down services only** — the bottom panel lists only services that are currently down or unhealthy, from Uptime Kuma monitors and Docker containers, with Lucide icons for Kuma checks vs. Docker containers. When everything is healthy it shows `ALL SERVICES UP` instead of a wall of green rows. If more than four services are down, it shows three plus `+N more`.
+
+The screen is drawn at 4× resolution and downsampled (antialiased) before JPEG encoding, and icons come from [Lucide](https://lucide.dev).
 
 If Uptime Kuma or Docker is unreachable, it appears in the down-services panel as `offline` instead of crashing. Missing temperature sensors or swap are handled gracefully.
 
@@ -153,4 +155,4 @@ To make a minor or major release, edit `VERSION` yourself (for example `0.2.0`) 
 
 ## License
 
-MIT — see [LICENSE](LICENSE). Fonts under `fonts/` are redistributed under their own OFL licenses (see the license files beside them).
+MIT — see [LICENSE](LICENSE). Fonts under `fonts/` are redistributed under their own OFL licenses (see the license files beside them). Icons under `icons/` are from [Lucide](https://lucide.dev) under the ISC license (see [`icons/LICENSE`](icons/LICENSE)).

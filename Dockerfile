@@ -14,8 +14,9 @@
 #
 # Compose users: see docker-compose.yml and .env.example.
 #
-# The app needs no compiler or build stage: it is four Python files, four fonts
-# and Pillow. The image stays on the default root user on purpose — it reads
+# The app needs no compiler or build stage: it is four Python files, four fonts,
+# a small set of Lucide icon PNGs and Pillow. The image stays on the default root
+# user on purpose — it reads
 # the host's mounted process/sysfs trees and the Docker socket, which a
 # non-root user typically cannot open — and stays read-only apart from /tmp.
 
@@ -34,6 +35,7 @@ RUN pip install --no-cache-dir "pillow>=11,<13"
 WORKDIR /app
 COPY app.py collector.py render.py device.py ./
 COPY fonts/ ./fonts/
+COPY icons/ ./icons/
 
 # ---------------------------------------------------------------------------
 # Image metadata (OCI)
