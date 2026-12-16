@@ -6,7 +6,7 @@ It runs as a single container on the server, reads host metrics from a read-only
 
 ## What it shows
 
-Everything fits on **one screen** (refreshed every 10 s by default):
+Everything fits on **one screen** (refreshed every 5 s by default):
 
 - **Header** — uptime with a clock icon on the left and the current time on the right.
 - **Status banner** — directly under the header: `ALL OK`, `WARNING`, `PROBLEM`, or `N SERVICES DOWN`.
@@ -79,7 +79,7 @@ Every deployment-specific value is an environment variable; see `.env.example` f
 | `CLOCK_URL` | `http://clock.local` in compose; **required** by the app | SmallTV Ultra base URL (e.g. `http://clock.local` or a LAN address) |
 | `KUMA_URL` | `http://localhost:3001` | Uptime Kuma base URL |
 | `KUMA_PAGE` | `main` | Public status page slug |
-| `PAGE_INTERVAL` | `10` | Seconds between screen refreshes |
+| `PAGE_INTERVAL` | `5` | Seconds between screen refreshes |
 | `CLOCK_TIMEOUT` | `10` | HTTP timeout in seconds for clock calls |
 | `RESTORE_ON_EXIT` | `true` | Restore clock theme/album when the container stops |
 | `LOG_LEVEL` | `INFO` | Logging verbosity |

@@ -31,7 +31,7 @@ services:
       CLOCK_URL: ${CLOCK_URL:-http://clock.local}
       KUMA_URL: ${KUMA_URL:-http://localhost:3001}
       KUMA_PAGE: ${KUMA_PAGE:-main}
-      PAGE_INTERVAL: ${PAGE_INTERVAL:-10}
+      PAGE_INTERVAL: ${PAGE_INTERVAL:-5}
       CLOCK_TIMEOUT: ${CLOCK_TIMEOUT:-10}
       RESTORE_ON_EXIT: ${RESTORE_ON_EXIT:-true}
       LOG_LEVEL: ${LOG_LEVEL:-INFO}

@@ -55,7 +55,7 @@ def main() -> int:
     if not clock_url:
         log.error("CLOCK_URL is not set (for example CLOCK_URL=http://clock.local)")
         return 2
-    interval = float(os.environ.get("PAGE_INTERVAL", "10"))
+    interval = float(os.environ.get("PAGE_INTERVAL", "5"))
     if interval <= 0:
         log.error("PAGE_INTERVAL must be greater than 0")
         return 2
