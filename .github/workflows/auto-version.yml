@@ -62,19 +62,20 @@ jobs:
             exit 1
           fi
 
-          printf '%s\n' "$NEXT" > VERSION
-          git add VERSION
-          git commit -m "chore: release v${NEXT} [skip version]"
-
           # The annotated tag body becomes the GitHub release notes. List the
-          # commits since the previous tag; fall back to the whole history for
-          # the first release.
+          # commits since the previous tag BEFORE creating the bump commit, so
+          # the release notes never include the release commit itself. Fall
+          # back to the whole history for the first release.
           PREVIOUS="$(git describe --tags --abbrev=0 2>/dev/null || true)"
           if [ -n "$PREVIOUS" ]; then
             NOTES="$(git log --no-merges --format='- %s (`%h`)' "${PREVIOUS}..HEAD")"
           else
             NOTES="$(git log --no-merges --format='- %s (`%h`)' HEAD)"
           fi
+
+          printf '%s\n' "$NEXT" > VERSION
+          git add VERSION
+          git commit -m "chore: release v${NEXT} [skip version]"
           git tag -a --cleanup=verbatim "${TAG}" -m "Changes" -m "${NOTES}"
 
           git push origin main
