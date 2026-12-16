@@ -11,8 +11,10 @@ from functools import lru_cache
 from PIL import Image, ImageDraw, ImageFont
 
 W = H = 240
-# Draw everything on a 4x canvas and downsample once, so rings, rounded corners,
-# icons and text edges are antialiased instead of jagged.
+# Draw everything on a 4x canvas and downsample once with area averaging.
+# Fonts are antialiased by FreeType on their own, but Pillow draws arcs, rings,
+# rounded corners and scaled icons aliased at 1x; supersampling also gives
+# fractional-pixel placement for text and icons. Keep the 4x canvas.
 S = 4
 FONT_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fonts")
 ICON_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "icons")
@@ -35,7 +37,12 @@ LEVEL_FILL = {"ok": (11, 38, 30), "warn": (44, 34, 12), "problem": (48, 17, 18)}
 
 @lru_cache(maxsize=64)
 def font(name: str, size: float) -> ImageFont.FreeTypeFont:
-    files = {"orbitron": "orbitron.ttf", "manrope": "manrope.ttf", "pixel": "press-start-2p.ttf"}
+    files = {
+        "regular": "Inter-Regular.ttf",
+        "medium": "Inter-Medium.ttf",
+        "semibold": "Inter-SemiBold.ttf",
+        "bold": "Inter-Bold.ttf",
+    }
     return ImageFont.truetype(os.path.join(FONT_DIR, files[name]), round(size * S))
 
 
@@ -163,7 +170,7 @@ def _card(c: Canvas, x: float, y: float, icon: str, value: str, color: tuple,
     c.rrect((x, y, x + cw, y + ch), radius=7, fill=PANEL, outline=PANEL_BORDER)
     c.ring(cx, y + 22, 16, pct, color, width=3.5)
     c.icon(icon, cx, y + 22, 20, MUTED)
-    c.text(cx, y + 48.5, value, "orbitron", 14, color, anchor="mm")
+    c.text(cx, y + 48.5, value, "bold", 14, color, anchor="mm")
 
 
 def _down_items(snap: dict) -> list[tuple[str, str, str]]:
@@ -205,10 +212,10 @@ def _services_panel(c: Canvas, snap: dict, items: list[tuple[str, str, str]]) ->
     hy = top + 12
 
     if not items:
-        c.icon("server", 18, hy, 20, MUTED)
-        c.text(32, top + 5, "SERVICES", "orbitron", 11, MUTED)
+        c.icon("squares-2x2", 18, hy, 20, MUTED)
+        c.text(32, top + 5, "SERVICES", "semibold", 11, MUTED)
 
-        _icon_text(c, W / 2.0, top + 50, "circle-check", "ALL SERVICES UP", "orbitron", 12,
+        _icon_text(c, W / 2.0, top + 50, "circle-check", "ALL SERVICES UP", "semibold", 12,
                    GREEN, icon_size=20, gap=7)
 
         kuma = snap["kuma"]
@@ -220,9 +227,9 @@ def _services_panel(c: Canvas, snap: dict, items: list[tuple[str, str, str]]) ->
                         [("heart-pulse", str(n_kuma)), ("container", str(running))])
         return
 
-    c.icon("triangle-alert", 18, hy, 20, RED)
-    c.text(32, top + 5, "SERVICES DOWN", "orbitron", 11, RED)
-    c.text(W - 11, top + 5, str(len(items)), "orbitron", 11, RED, anchor="ra")
+    c.icon("squares-2x2", 18, hy, 20, RED)
+    c.text(32, top + 5, "SERVICES DOWN", "semibold", 11, RED)
+    c.text(W - 11, top + 5, str(len(items)), "semibold", 11, RED, anchor="ra")
 
     rows = items[:6] if len(items) <= 6 else items[:5]
     shown: list[tuple[str, str, str]] = list(rows)
@@ -231,30 +238,30 @@ def _services_panel(c: Canvas, snap: dict, items: list[tuple[str, str, str]]) ->
     y = top + 22.5
     for i, (name, reason, source) in enumerate(shown):
         if i == 5 and name.startswith("+"):
-            c.text(26, y, name, "manrope", 12, MUTED)
+            c.text(26, y, name, "medium", 12, MUTED)
             break
         icon = "container" if source == "docker" else "heart-pulse"
         c.icon(icon, 16, y + 8, 16, RED)
-        reason_w = c.textlength(reason, "manrope", 12) if reason else 0
+        reason_w = c.textlength(reason, "regular", 12) if reason else 0
         max_name = (W - 11) - reason_w - 7 - 26 if reason else W - 11 - 26
-        c.text(26, y, c.fit(name, "manrope", 12, max_name), "manrope", 12, TEXT)
+        c.text(26, y, c.fit(name, "medium", 12, max_name), "medium", 12, TEXT)
         if reason:
-            c.text(W - 11, y + 0.5, reason, "manrope", 12, RED, anchor="ra")
+            c.text(W - 11, y + 0.5, reason, "regular", 12, RED, anchor="ra")
         y += 15.5
 
 
 def _summary_counts(c: Canvas, cx: float, cy: float, groups: list[tuple[str, str]]) -> None:
     """Centred icon+count pairs, e.g. [heart-pulse 14] [container 8]."""
     icon_size, gap, sep = 16, 4, 12
-    widths = [icon_size + gap + c.textlength(count, "manrope", 12) for _, count in groups]
+    widths = [icon_size + gap + c.textlength(count, "medium", 12) for _, count in groups]
     total = sum(widths) + sep * (len(groups) - 1)
     x = cx - total / 2.0
     for idx, ((icon, count), width) in enumerate(zip(groups, widths)):
         c.icon(icon, x + icon_size / 2.0, cy, icon_size, MUTED)
-        c.text(x + icon_size + gap, cy, count, "manrope", 12, MUTED, anchor="lm")
+        c.text(x + icon_size + gap, cy, count, "medium", 12, MUTED, anchor="lm")
         x += width
         if idx < len(groups) - 1:
-            c.text(x + sep / 2.0, cy, "·", "manrope", 12, MUTED, anchor="mm")
+            c.text(x + sep / 2.0, cy, "·", "medium", 12, MUTED, anchor="mm")
             x += sep
 
 
@@ -269,8 +276,8 @@ def page_screen(snap: dict, now: _dt.datetime | None = None) -> Image.Image:
 
     # Header: uptime on the left, current time on the right (no hostname)
     c.icon("clock", 14, 12, 20, MUTED)
-    c.text(28, 12, fmt_uptime(snap["uptime"]), "manrope", 13, TEXT, anchor="lm")
-    c.text(W - 8, 12, now.strftime("%H:%M"), "orbitron", 14, TEXT, anchor="rm")
+    c.text(28, 12, fmt_uptime(snap["uptime"]), "medium", 13, TEXT, anchor="lm")
+    c.text(W - 8, 12, now.strftime("%H:%M"), "bold", 14, TEXT, anchor="rm")
 
     # Status banner directly under the header
     c.rrect((5, 25, W - 5, 48), radius=8, fill=LEVEL_FILL[level], outline=color)
@@ -281,7 +288,7 @@ def page_screen(snap: dict, now: _dt.datetime | None = None) -> Image.Image:
         label, banner_icon = "WARNING", "triangle-alert"
     else:
         label, banner_icon = "ALL OK", "circle-check"
-    _icon_text(c, W / 2.0, 36.5, banner_icon, label, "orbitron", 13, color,
+    _icon_text(c, W / 2.0, 36.5, banner_icon, label, "bold", 13, color,
                icon_size=20, gap=6)
 
     # Compact rings across one row: CPU, memory, worst disk, temperature (or swap)

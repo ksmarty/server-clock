@@ -13,7 +13,7 @@ Everything fits on **one screen** (refreshed every 10 s by default):
 - **Ring gauges** — four compact cards in one row, each with a thin icon-labelled ring and only the large value underneath: CPU usage, memory used, fullest disk, and temperature (or swap when no temperature sensor is present). Memory only turns amber above 95% (red above 98%); CPU warns at 75% / 90%, disk at 80% / 90% and temperature at 75°C / 85°C.
 - **Down services only** — the lower panel lists only services that are currently down or unhealthy, from Uptime Kuma monitors and Docker containers, with Heroicons for Kuma checks vs. Docker containers. When everything is healthy it shows a single `ALL SERVICES UP` line (no separate "ALL UP" header) instead of a wall of green rows. If more than six services are down, it shows five plus `+N more`.
 
-The screen is drawn at 4× resolution and downsampled (antialiased, area-averaged to avoid ringing) before JPEG encoding. JPEGs are baseline 4:4:4 with all-ones quantization tables, so the 60 KB upload limit is met with near-lossless quality. Icons are 20×20 [Heroicons](https://heroicons.com) micro (solid) glyphs, rendered at 20 px.
+The screen is drawn at 4× resolution and downsampled (antialiased, area-averaged to avoid ringing) before JPEG encoding — this is still needed for smooth rings, rounded corners and icons; fonts do not change that. JPEGs are baseline 4:4:4 with all-ones quantization tables, so the 60 KB upload limit is met with near-lossless quality. Text is set in [Inter](https://rsms.me/inter/), and icons are 20×20 [Heroicons](https://heroicons.com) micro (solid) glyphs rendered at 20 px.
 
 If Uptime Kuma or Docker is unreachable, it appears in the down-services panel as `offline` instead of crashing. Missing temperature sensors or swap are handled gracefully.
 
@@ -155,4 +155,4 @@ To make a minor or major release, edit `VERSION` yourself (for example `0.2.0`) 
 
 ## License
 
-MIT — see [LICENSE](LICENSE). Fonts under `fonts/` are redistributed under their own OFL licenses (see the license files beside them). Icons under `icons/` are from [Heroicons](https://github.com/tailwindlabs/heroicons) under the MIT license (see [`icons/LICENSE`](icons/LICENSE)).
+MIT — see [LICENSE](LICENSE). Fonts under `fonts/` are [Inter](https://rsms.me/inter/) under the SIL Open Font License 1.1 (see `fonts/inter-LICENSE.txt`). Icons under `icons/` are from [Heroicons](https://github.com/tailwindlabs/heroicons) under the MIT license (see [`icons/LICENSE`](icons/LICENSE)).
