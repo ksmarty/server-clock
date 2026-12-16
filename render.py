@@ -107,7 +107,7 @@ class Canvas:
         self.img.paste(solid, (round(cx * S - px / 2.0), round(cy * S - px / 2.0)), mask)
 
     def finish(self) -> Image.Image:
-        return self.img.resize((W, H), Image.Resampling.LANCZOS)
+        return self.img.resize((W, H), Image.Resampling.BOX)
 
 
 def _sev_color(pct: float, warn: float = 80, crit: float = 90) -> tuple:
@@ -155,13 +155,13 @@ def _icon_text(c: Canvas, cx: float, cy: float, icon: str, label: str, name: str
 
 def _card(c: Canvas, x: float, y: float, icon: str, value: str, color: tuple,
           pct: float) -> None:
-    """Compact gauge card: ring with an icon inside, big number underneath."""
-    cw, ch = 54.5, 64
+    """Compact gauge card: thin ring with a larger icon, big number underneath."""
+    cw, ch = 54.5, 60
     cx = x + cw / 2.0
     c.rrect((x, y, x + cw, y + ch), radius=7, fill=PANEL, outline=PANEL_BORDER)
-    c.ring(cx, y + 22.5, 16, pct, color, width=4.5)
-    c.icon(icon, cx, y + 22.5, 12, MUTED)
-    c.text(cx, y + 41, value, "orbitron", 15, color, anchor="ma")
+    c.ring(cx, y + 21.5, 16, pct, color, width=3.5)
+    c.icon(icon, cx, y + 21.5, 14, MUTED)
+    c.text(cx, y + 48.5, value, "orbitron", 14, color, anchor="mm")
 
 
 def _down_items(snap: dict) -> list[tuple[str, str, str]]:
@@ -197,7 +197,7 @@ def _down_services(snap: dict) -> list[tuple[str, str]]:
 
 
 def _services_panel(c: Canvas, snap: dict, items: list[tuple[str, str, str]]) -> None:
-    top, bottom = 102, 204
+    top, bottom = 118, 235
     outline = (86, 34, 38) if items else PANEL_BORDER
     c.rrect((5, top, W - 5, bottom), radius=8, fill=PANEL, outline=outline)
     hy = top + 11.5
@@ -205,12 +205,8 @@ def _services_panel(c: Canvas, snap: dict, items: list[tuple[str, str, str]]) ->
     if not items:
         c.icon("server", 17, hy, 13, MUTED)
         c.text(27, top + 4.5, "SERVICES", "orbitron", 11, MUTED)
-        up_w = c.textlength("ALL UP", "orbitron", 11)
-        right = W - 11
-        c.icon("circle-check", right - up_w - 4 - 6.5, hy, 13, GREEN)
-        c.text(right, top + 4.5, "ALL UP", "orbitron", 11, GREEN, anchor="ra")
 
-        _icon_text(c, W / 2.0, top + 45, "circle-check", "ALL SERVICES UP", "orbitron", 12,
+        _icon_text(c, W / 2.0, top + 50, "circle-check", "ALL SERVICES UP", "orbitron", 12,
                    GREEN, icon_size=20, gap=7)
 
         kuma = snap["kuma"]
@@ -218,7 +214,7 @@ def _services_panel(c: Canvas, snap: dict, items: list[tuple[str, str, str]]) ->
         n_kuma = len(kuma.get("monitors") or []) if kuma["ok"] else 0
         containers = docker.get("containers") or [] if not docker["error"] else []
         running = sum(1 for x in containers if x["state"] == "running")
-        _summary_counts(c, W / 2.0, top + 72,
+        _summary_counts(c, W / 2.0, top + 80,
                         [("heart-pulse", str(n_kuma)), ("container", str(running))])
         return
 
@@ -226,13 +222,13 @@ def _services_panel(c: Canvas, snap: dict, items: list[tuple[str, str, str]]) ->
     c.text(27, top + 4.5, "SERVICES DOWN", "orbitron", 11, RED)
     c.text(W - 11, top + 4.5, str(len(items)), "orbitron", 11, RED, anchor="ra")
 
-    rows = items[:5] if len(items) <= 5 else items[:4]
+    rows = items[:6] if len(items) <= 6 else items[:5]
     shown: list[tuple[str, str, str]] = list(rows)
-    if len(items) > 5:
-        shown.append((f"+{len(items) - 4} more", "", ""))
+    if len(items) > 6:
+        shown.append((f"+{len(items) - 5} more", "", ""))
     y = top + 21.5
     for i, (name, reason, source) in enumerate(shown):
-        if i == 4 and name.startswith("+"):
+        if i == 5 and name.startswith("+"):
             c.text(26, y, name, "manrope", 12, MUTED)
             break
         icon = "container" if source == "docker" else "heart-pulse"
@@ -261,7 +257,7 @@ def _summary_counts(c: Canvas, cx: float, cy: float, groups: list[tuple[str, str
 
 
 def page_screen(snap: dict, now: _dt.datetime | None = None) -> Image.Image:
-    """The one monitoring screen: header, four rings, services, bottom status banner."""
+    """The one monitoring screen: header, banner, four rings, down services."""
     now = now or _dt.datetime.now()
     c = Canvas()
     health = snap["health"]
@@ -270,9 +266,21 @@ def page_screen(snap: dict, now: _dt.datetime | None = None) -> Image.Image:
     items = _down_items(snap)
 
     # Header: uptime on the left, current time on the right (no hostname)
-    c.icon("clock", 13, 13, 13, MUTED)
-    c.text(23, 13, fmt_uptime(snap["uptime"]), "manrope", 13, TEXT, anchor="lm")
-    c.text(W - 8, 13, now.strftime("%H:%M"), "orbitron", 14, TEXT, anchor="rm")
+    c.icon("clock", 13, 12, 13, MUTED)
+    c.text(23, 12, fmt_uptime(snap["uptime"]), "manrope", 13, TEXT, anchor="lm")
+    c.text(W - 8, 12, now.strftime("%H:%M"), "orbitron", 14, TEXT, anchor="rm")
+
+    # Status banner directly under the header
+    c.rrect((5, 25, W - 5, 48), radius=8, fill=LEVEL_FILL[level], outline=color)
+    if level == "problem":
+        label = f"{len(items)} SERVICE{'S' if len(items) != 1 else ''} DOWN" if items else "PROBLEM"
+        banner_icon = "triangle-alert"
+    elif level == "warn":
+        label, banner_icon = "WARNING", "triangle-alert"
+    else:
+        label, banner_icon = "ALL OK", "circle-check"
+    _icon_text(c, W / 2.0, 36.5, banner_icon, label, "orbitron", 13, color,
+               icon_size=15, gap=5)
 
     # Compact rings across one row: CPU, memory, worst disk, temperature (or swap)
     dcpu = snap.get("cpu_pct")
@@ -299,27 +307,15 @@ def page_screen(snap: dict, now: _dt.datetime | None = None) -> Image.Image:
     # Memory only warns above 95% (amber) / 98% (red).
     mem_col = _sev_color(mem["pct"], warn=95, crit=98)
     cards = [
-        (5, 32, "cpu", f"{cpu:.0f}%" if dcpu is not None else "--", cpu_col, cpu),
-        (63.5, 32, "memory-stick", f"{mem['pct']:.0f}%", mem_col, mem["pct"]),
-        (122, 32, "hard-drive", disk_val, disk_col, disk_pct),
-        (180.5, 32, temp_icon, temp_val, t_col, temp_pct),
+        (5, 53, "cpu", f"{cpu:.0f}%" if dcpu is not None else "--", cpu_col, cpu),
+        (63.5, 53, "memory-stick", f"{mem['pct']:.0f}%", mem_col, mem["pct"]),
+        (122, 53, "hard-drive", disk_val, disk_col, disk_pct),
+        (180.5, 53, temp_icon, temp_val, t_col, temp_pct),
     ]
     for card in cards:
         _card(c, *card)
 
     _services_panel(c, snap, items)
-
-    # Status banner at the bottom
-    c.rrect((5, 209, W - 5, 235), radius=8, fill=LEVEL_FILL[level], outline=color)
-    if level == "problem":
-        label = f"{len(items)} SERVICE{'S' if len(items) != 1 else ''} DOWN" if items else "PROBLEM"
-        banner_icon = "triangle-alert"
-    elif level == "warn":
-        label, banner_icon = "WARNING", "triangle-alert"
-    else:
-        label, banner_icon = "ALL OK", "circle-check"
-    _icon_text(c, W / 2.0, 222, banner_icon, label, "orbitron", 13, color,
-               icon_size=15, gap=5)
     return c.finish()
 
 
