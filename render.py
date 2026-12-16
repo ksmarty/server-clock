@@ -41,16 +41,9 @@ def font(name: str, size: float) -> ImageFont.FreeTypeFont:
 
 @lru_cache(maxsize=128)
 def _icon_mask(name: str, px: int) -> Image.Image:
-    """Alpha mask for a 16x16 pixel-grid Bootstrap icon.
-
-    Icons are snapped to the output pixel grid and scaled with nearest-neighbour
-    on the supersampled canvas, so the 4x downscale restores exact crisp pixels
-    instead of blurring the icon edges.
-    """
+    """Alpha mask for a Heroicons micro (20x20 solid) icon."""
     with Image.open(os.path.join(ICON_DIR, f"{name}.png")) as src:
         alpha = src.convert("RGBA").getchannel("A")
-    if px == alpha.width * S:
-        return alpha.resize((px, px), Image.Resampling.NEAREST)
     return alpha.resize((px, px), Image.Resampling.LANCZOS)
 
 
@@ -111,9 +104,8 @@ class Canvas:
         px = max(1, round(size * S))
         mask = _icon_mask(name, px)
         solid = Image.new("RGB", (px, px), color)
-        # Snap the icon to whole output pixels so it stays pixel-crisp.
-        left = round(cx - size / 2.0) * S
-        top = round(cy - size / 2.0) * S
+        left = round((cx - size / 2.0) * S)
+        top = round((cy - size / 2.0) * S)
         self.img.paste(solid, (left, top), mask)
 
     def finish(self) -> Image.Image:
@@ -170,7 +162,7 @@ def _card(c: Canvas, x: float, y: float, icon: str, value: str, color: tuple,
     cx = x + cw / 2.0
     c.rrect((x, y, x + cw, y + ch), radius=7, fill=PANEL, outline=PANEL_BORDER)
     c.ring(cx, y + 22, 16, pct, color, width=3.5)
-    c.icon(icon, cx, y + 22, 16, MUTED)
+    c.icon(icon, cx, y + 22, 20, MUTED)
     c.text(cx, y + 48.5, value, "orbitron", 14, color, anchor="mm")
 
 
@@ -210,14 +202,14 @@ def _services_panel(c: Canvas, snap: dict, items: list[tuple[str, str, str]]) ->
     top, bottom = 118, 235
     outline = (86, 34, 38) if items else PANEL_BORDER
     c.rrect((5, top, W - 5, bottom), radius=8, fill=PANEL, outline=outline)
-    hy = top + 11.5
+    hy = top + 12
 
     if not items:
-        c.icon("server", 17, hy, 16, MUTED)
-        c.text(27, top + 4.5, "SERVICES", "orbitron", 11, MUTED)
+        c.icon("server", 18, hy, 20, MUTED)
+        c.text(32, top + 5, "SERVICES", "orbitron", 11, MUTED)
 
         _icon_text(c, W / 2.0, top + 50, "circle-check", "ALL SERVICES UP", "orbitron", 12,
-                   GREEN, icon_size=16, gap=7)
+                   GREEN, icon_size=20, gap=7)
 
         kuma = snap["kuma"]
         docker = snap["docker"]
@@ -228,15 +220,15 @@ def _services_panel(c: Canvas, snap: dict, items: list[tuple[str, str, str]]) ->
                         [("heart-pulse", str(n_kuma)), ("container", str(running))])
         return
 
-    c.icon("triangle-alert", 17, hy, 16, RED)
-    c.text(27, top + 4.5, "SERVICES DOWN", "orbitron", 11, RED)
-    c.text(W - 11, top + 4.5, str(len(items)), "orbitron", 11, RED, anchor="ra")
+    c.icon("triangle-alert", 18, hy, 20, RED)
+    c.text(32, top + 5, "SERVICES DOWN", "orbitron", 11, RED)
+    c.text(W - 11, top + 5, str(len(items)), "orbitron", 11, RED, anchor="ra")
 
     rows = items[:6] if len(items) <= 6 else items[:5]
     shown: list[tuple[str, str, str]] = list(rows)
     if len(items) > 6:
         shown.append((f"+{len(items) - 5} more", "", ""))
-    y = top + 20.5
+    y = top + 22.5
     for i, (name, reason, source) in enumerate(shown):
         if i == 5 and name.startswith("+"):
             c.text(26, y, name, "manrope", 12, MUTED)
@@ -276,8 +268,8 @@ def page_screen(snap: dict, now: _dt.datetime | None = None) -> Image.Image:
     items = _down_items(snap)
 
     # Header: uptime on the left, current time on the right (no hostname)
-    c.icon("clock", 14, 12, 16, MUTED)
-    c.text(25, 12, fmt_uptime(snap["uptime"]), "manrope", 13, TEXT, anchor="lm")
+    c.icon("clock", 14, 12, 20, MUTED)
+    c.text(28, 12, fmt_uptime(snap["uptime"]), "manrope", 13, TEXT, anchor="lm")
     c.text(W - 8, 12, now.strftime("%H:%M"), "orbitron", 14, TEXT, anchor="rm")
 
     # Status banner directly under the header
@@ -290,7 +282,7 @@ def page_screen(snap: dict, now: _dt.datetime | None = None) -> Image.Image:
     else:
         label, banner_icon = "ALL OK", "circle-check"
     _icon_text(c, W / 2.0, 36.5, banner_icon, label, "orbitron", 13, color,
-               icon_size=16, gap=5)
+               icon_size=20, gap=6)
 
     # Compact rings across one row: CPU, memory, worst disk, temperature (or swap)
     dcpu = snap.get("cpu_pct")
