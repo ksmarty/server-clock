@@ -1,20 +1,21 @@
-# Server Clock — single-container deployment.
+# Server Clock — build the image locally from this checkout.
 #
 #   cp .env.example .env    # set CLOCK_URL and KUMA_URL
-#   docker compose up -d
+#   docker compose up -d --build
+#   docker compose logs -f server-clock
 #
-# The published multi-arch image (linux/amd64 + linux/arm64) comes from GitHub
-# Actions. Public, so no `docker login ghcr.io` is needed to pull it.
-#
-# To build from this checkout instead of pulling, comment `image:` below and
-# uncomment `build: .`.
+# For the published multi-arch image instead of a local build, use
+# compose.ghcr.yaml:
+#   docker compose -f compose.ghcr.yaml up -d
 #
 # No `version:` key: Compose v2 ignores it.
 
 services:
   server-clock:
-    image: ghcr.io/ksmarty/server-clock:latest
-    # build: .
+    image: server-clock:local
+    build:
+      context: .
+      dockerfile: Dockerfile
     container_name: server-clock
     restart: unless-stopped
 

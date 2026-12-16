@@ -1,0 +1,97 @@
+name: Auto version
+
+# Every push to main bumps the patch version in VERSION, commits it with
+# [skip version], creates an annotated tag vX.Y.Z, and dispatches the image
+# publish and GitHub release workflows. This mirrors the other ksmarty repos.
+#
+# GITHUB_TOKEN pushes do not trigger other workflows, so the publish and
+# release runs are started explicitly with workflow_dispatch (that is why this
+# workflow needs actions: write in addition to contents: write).
+#
+# To publish a minor or major bump, edit VERSION and push it with
+# [skip version] in the commit message, then tag vX.Y.Z by hand — the tag push
+# triggers Publish image and Release directly.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: auto-version-main
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  actions: write
+
+jobs:
+  tag:
+    name: Bump version and tag
+    if: github.event_name == 'workflow_dispatch' || !contains(github.event.head_commit.message, '[skip version]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Configure git
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+      - name: Bump patch version and tag
+        id: bump
+        run: |
+          set -euo pipefail
+          CURRENT="$(tr -d '[:space:]' < VERSION)"
+          if ! [[ "$CURRENT" =~ ^([0-9]+)\.([0-9]+)\.([0-9]+)$ ]]; then
+            echo "::error::VERSION must be MAJOR.MINOR.PATCH, got '$CURRENT'"
+            exit 1
+          fi
+          MAJOR="${BASH_REMATCH[1]}"
+          MINOR="${BASH_REMATCH[2]}"
+          PATCH="${BASH_REMATCH[3]}"
+          NEXT="${MAJOR}.${MINOR}.$((PATCH + 1))"
+          TAG="v${NEXT}"
+
+          if git rev-parse -q --verify "refs/tags/${TAG}" >/dev/null; then
+            echo "::error::Tag ${TAG} already exists; bump VERSION by hand and push with [skip version]"
+            exit 1
+          fi
+
+          printf '%s\n' "$NEXT" > VERSION
+          git add VERSION
+          git commit -m "chore: release v${NEXT} [skip version]"
+
+          # The annotated tag body becomes the GitHub release notes. List the
+          # commits since the previous tag; fall back to the whole history for
+          # the first release.
+          PREVIOUS="$(git describe --tags --abbrev=0 2>/dev/null || true)"
+          if [ -n "$PREVIOUS" ]; then
+            NOTES="$(git log --no-merges --format='- %s (`%h`)' "${PREVIOUS}..HEAD")"
+          else
+            NOTES="$(git log --no-merges --format='- %s (`%h`)' HEAD)"
+          fi
+          git tag -a --cleanup=verbatim "${TAG}" -m "Changes" -m "${NOTES}"
+
+          git push origin main
+          git push origin "${TAG}"
+          echo "version=${NEXT}" >> "$GITHUB_OUTPUT"
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+
+      # GITHUB_TOKEN pushes do not trigger push-based workflows, so start the
+      # image build and the release explicitly.
+      - name: Dispatch image publish
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ steps.bump.outputs.version }}
+        run: gh workflow run docker-publish.yml --ref main -f "version=${VERSION}"
+
+      - name: Dispatch release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ steps.bump.outputs.tag }}
+        run: gh workflow run release.yml --ref main -f "tag=${TAG}"

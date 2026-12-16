@@ -16,24 +16,48 @@ It runs as a single container on the server, reads host metrics from a read-only
 
 If Uptime Kuma or Docker is unreachable, its page shows an UNAVAILABLE error instead of crashing. Missing temperature sensors or swap are handled gracefully.
 
-## Quick start (Docker Compose)
+## Quick start (simple Docker Compose)
+
+Create a `compose.yaml` next to a `.env` file:
+
+```yaml
+services:
+  server-clock:
+    image: ghcr.io/ksmarty/server-clock:latest
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      HOST_ROOT: /host
+      DOCKER_SOCK: /var/run/docker.sock
+    volumes:
+      - /:/host:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - /etc/localtime:/etc/localtime:ro
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+```
 
 ```bash
-cp .env.example .env
-$EDITOR .env          # point CLOCK_URL at your clock and KUMA_URL at Uptime Kuma
+cat > .env <<'EOF'
+CLOCK_URL=http://clock.local
+KUMA_URL=http://host.docker.internal:3001
+EOF
 docker compose up -d
 docker compose logs -f server-clock
 ```
 
-The published multi-arch image (`linux/amd64` + `linux/arm64`) lives at `ghcr.io/ksmarty/server-clock`:
+Replace `clock.local` with your clock's hostname or LAN address (no other variable is required; see [Configuration](#configuration)).
 
-```bash
-docker pull ghcr.io/ksmarty/server-clock:latest
-```
+### Compose files in this repo
 
-To build from this checkout instead of pulling, comment `image:` in `docker-compose.yml` and uncomment `build: .`.
+| File | Use it for |
+|---|---|
+| [`compose.ghcr.yaml`](compose.ghcr.yaml) | **Recommended.** Runs the published multi-arch image (`linux/amd64` + `linux/arm64`) from `ghcr.io/ksmarty/server-clock`; no build needed on the server. `docker compose -f compose.ghcr.yaml up -d` |
+| [`docker-compose.yml`](docker-compose.yml) | Builds the image from this checkout (`docker compose up -d --build`), for local development or modified source. |
 
-`./install.sh` wraps the same steps: it checks Docker and Compose, creates `.env` from the example on first run, starts the container and prints recent logs.
+Both read `.env` and expose the same environment variables. Pin a published release with `SERVER_CLOCK_TAG=0.1.1` (or `0.1`) for `compose.ghcr.yaml`; the image also carries `latest`, branch, semver and full SHA tags.
+
+`cp .env.example .env`, edit it, then run `docker compose -f compose.ghcr.yaml up -d`. `./install.sh` wraps those steps (checks Docker and Compose, creates `.env` on first run, pulls and starts the container, prints recent logs); run `COMPOSE_FILE=docker-compose.yml ./install.sh` to build locally instead.
 
 Stop with `docker compose down`. With `RESTORE_ON_EXIT=true` (default) the app restores the clock's previous theme and album settings on SIGTERM.
 
@@ -119,6 +143,15 @@ python tests/test_smoke.py
 ```
 
 CI runs the smoke tests, a guard that no IPv4 literals are committed, and a clean Docker build of the image.
+
+## Versioning and releases
+
+Versioning is automatic and follows the other `ksmarty` repos:
+
+1. Every push to `main` runs **Auto version**, which bumps the patch version in [`VERSION`](VERSION), commits it as `chore: release vX.Y.Z [skip version]`, creates an annotated tag `vX.Y.Z` listing the commits since the previous release, and pushes both.
+2. It then dispatches **Publish image** (`version=X.Y.Z`) and **Release** (`tag=vX.Y.Z`), because pushes made with `GITHUB_TOKEN` do not trigger other workflows. **Publish image** pushes `ghcr.io/ksmarty/server-clock` tags `X.Y.Z`, `X.Y`, `latest` and the full commit SHA for `linux/amd64` and `linux/arm64`; **Release** creates the GitHub Release from the annotated tag.
+
+To make a minor or major release, edit `VERSION` yourself (for example `0.2.0`) and push with `[skip version]` in the commit message; the auto-bump is skipped, and you then tag `v0.2.0` by hand — the tag push runs **Publish image** and **Release** directly. No PAT or repository secret is needed: workflows use the built-in `GITHUB_TOKEN`.
 
 ## License
 
