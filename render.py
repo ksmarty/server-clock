@@ -41,9 +41,16 @@ def font(name: str, size: float) -> ImageFont.FreeTypeFont:
 
 @lru_cache(maxsize=128)
 def _icon_mask(name: str, px: int) -> Image.Image:
-    """White Lucide icon on transparent background, cropped to its alpha mask."""
+    """Alpha mask for a 16x16 pixel-grid Bootstrap icon.
+
+    Icons are snapped to the output pixel grid and scaled with nearest-neighbour
+    on the supersampled canvas, so the 4x downscale restores exact crisp pixels
+    instead of blurring the icon edges.
+    """
     with Image.open(os.path.join(ICON_DIR, f"{name}.png")) as src:
         alpha = src.convert("RGBA").getchannel("A")
+    if px == alpha.width * S:
+        return alpha.resize((px, px), Image.Resampling.NEAREST)
     return alpha.resize((px, px), Image.Resampling.LANCZOS)
 
 
@@ -104,7 +111,10 @@ class Canvas:
         px = max(1, round(size * S))
         mask = _icon_mask(name, px)
         solid = Image.new("RGB", (px, px), color)
-        self.img.paste(solid, (round(cx * S - px / 2.0), round(cy * S - px / 2.0)), mask)
+        # Snap the icon to whole output pixels so it stays pixel-crisp.
+        left = round(cx - size / 2.0) * S
+        top = round(cy - size / 2.0) * S
+        self.img.paste(solid, (left, top), mask)
 
     def finish(self) -> Image.Image:
         return self.img.resize((W, H), Image.Resampling.BOX)
@@ -156,11 +166,11 @@ def _icon_text(c: Canvas, cx: float, cy: float, icon: str, label: str, name: str
 def _card(c: Canvas, x: float, y: float, icon: str, value: str, color: tuple,
           pct: float) -> None:
     """Compact gauge card: thin ring with a larger icon, big number underneath."""
-    cw, ch = 54.5, 60
+    cw, ch = 54, 60
     cx = x + cw / 2.0
     c.rrect((x, y, x + cw, y + ch), radius=7, fill=PANEL, outline=PANEL_BORDER)
-    c.ring(cx, y + 21.5, 16, pct, color, width=3.5)
-    c.icon(icon, cx, y + 21.5, 14, MUTED)
+    c.ring(cx, y + 22, 16, pct, color, width=3.5)
+    c.icon(icon, cx, y + 22, 16, MUTED)
     c.text(cx, y + 48.5, value, "orbitron", 14, color, anchor="mm")
 
 
@@ -203,11 +213,11 @@ def _services_panel(c: Canvas, snap: dict, items: list[tuple[str, str, str]]) ->
     hy = top + 11.5
 
     if not items:
-        c.icon("server", 17, hy, 13, MUTED)
+        c.icon("server", 17, hy, 16, MUTED)
         c.text(27, top + 4.5, "SERVICES", "orbitron", 11, MUTED)
 
         _icon_text(c, W / 2.0, top + 50, "circle-check", "ALL SERVICES UP", "orbitron", 12,
-                   GREEN, icon_size=20, gap=7)
+                   GREEN, icon_size=16, gap=7)
 
         kuma = snap["kuma"]
         docker = snap["docker"]
@@ -218,7 +228,7 @@ def _services_panel(c: Canvas, snap: dict, items: list[tuple[str, str, str]]) ->
                         [("heart-pulse", str(n_kuma)), ("container", str(running))])
         return
 
-    c.icon("triangle-alert", 17, hy, 13, RED)
+    c.icon("triangle-alert", 17, hy, 16, RED)
     c.text(27, top + 4.5, "SERVICES DOWN", "orbitron", 11, RED)
     c.text(W - 11, top + 4.5, str(len(items)), "orbitron", 11, RED, anchor="ra")
 
@@ -226,24 +236,24 @@ def _services_panel(c: Canvas, snap: dict, items: list[tuple[str, str, str]]) ->
     shown: list[tuple[str, str, str]] = list(rows)
     if len(items) > 6:
         shown.append((f"+{len(items) - 5} more", "", ""))
-    y = top + 21.5
+    y = top + 20.5
     for i, (name, reason, source) in enumerate(shown):
         if i == 5 and name.startswith("+"):
             c.text(26, y, name, "manrope", 12, MUTED)
             break
         icon = "container" if source == "docker" else "heart-pulse"
-        c.icon(icon, 16, y + 8.5, 14, RED)
+        c.icon(icon, 16, y + 8, 16, RED)
         reason_w = c.textlength(reason, "manrope", 12) if reason else 0
         max_name = (W - 11) - reason_w - 7 - 26 if reason else W - 11 - 26
         c.text(26, y, c.fit(name, "manrope", 12, max_name), "manrope", 12, TEXT)
         if reason:
             c.text(W - 11, y + 0.5, reason, "manrope", 12, RED, anchor="ra")
-        y += 15
+        y += 15.5
 
 
 def _summary_counts(c: Canvas, cx: float, cy: float, groups: list[tuple[str, str]]) -> None:
     """Centred icon+count pairs, e.g. [heart-pulse 14] [container 8]."""
-    icon_size, gap, sep = 13, 3, 12
+    icon_size, gap, sep = 16, 4, 12
     widths = [icon_size + gap + c.textlength(count, "manrope", 12) for _, count in groups]
     total = sum(widths) + sep * (len(groups) - 1)
     x = cx - total / 2.0
@@ -266,8 +276,8 @@ def page_screen(snap: dict, now: _dt.datetime | None = None) -> Image.Image:
     items = _down_items(snap)
 
     # Header: uptime on the left, current time on the right (no hostname)
-    c.icon("clock", 13, 12, 13, MUTED)
-    c.text(23, 12, fmt_uptime(snap["uptime"]), "manrope", 13, TEXT, anchor="lm")
+    c.icon("clock", 14, 12, 16, MUTED)
+    c.text(25, 12, fmt_uptime(snap["uptime"]), "manrope", 13, TEXT, anchor="lm")
     c.text(W - 8, 12, now.strftime("%H:%M"), "orbitron", 14, TEXT, anchor="rm")
 
     # Status banner directly under the header
@@ -280,7 +290,7 @@ def page_screen(snap: dict, now: _dt.datetime | None = None) -> Image.Image:
     else:
         label, banner_icon = "ALL OK", "circle-check"
     _icon_text(c, W / 2.0, 36.5, banner_icon, label, "orbitron", 13, color,
-               icon_size=15, gap=5)
+               icon_size=16, gap=5)
 
     # Compact rings across one row: CPU, memory, worst disk, temperature (or swap)
     dcpu = snap.get("cpu_pct")
@@ -307,10 +317,10 @@ def page_screen(snap: dict, now: _dt.datetime | None = None) -> Image.Image:
     # Memory only warns above 95% (amber) / 98% (red).
     mem_col = _sev_color(mem["pct"], warn=95, crit=98)
     cards = [
-        (5, 53, "cpu", f"{cpu:.0f}%" if dcpu is not None else "--", cpu_col, cpu),
-        (63.5, 53, "memory-stick", f"{mem['pct']:.0f}%", mem_col, mem["pct"]),
+        (6, 53, "cpu", f"{cpu:.0f}%" if dcpu is not None else "--", cpu_col, cpu),
+        (64, 53, "memory-stick", f"{mem['pct']:.0f}%", mem_col, mem["pct"]),
         (122, 53, "hard-drive", disk_val, disk_col, disk_pct),
-        (180.5, 53, temp_icon, temp_val, t_col, temp_pct),
+        (180, 53, temp_icon, temp_val, t_col, temp_pct),
     ]
     for card in cards:
         _card(c, *card)
