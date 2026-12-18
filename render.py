@@ -150,6 +150,24 @@ def fmt_uptime(sec: float) -> str:
     return f"{m}m"
 
 
+def normalize_time_format(value: str | None) -> str:
+    """Return '12h' (default) or '24h'; TIME_FORMAT env var."""
+    fmt = (value or "12h").strip().lower()
+    if fmt in ("12h", "12"):
+        return "12h"
+    if fmt in ("24h", "24"):
+        return "24h"
+    raise ValueError(f"TIME_FORMAT must be '12h' or '24h', got {value!r}")
+
+
+def fmt_time(now: _dt.datetime, time_format: str = "12h") -> str:
+    if normalize_time_format(time_format) == "24h":
+        return now.strftime("%H:%M")
+    hour = now.hour % 12 or 12
+    ampm = "AM" if now.hour < 12 else "PM"
+    return f"{hour}:{now.minute:02d} {ampm}"
+
+
 def _icon_text(c: Canvas, cx: float, cy: float, icon: str, label: str, name: str,
                size: float, fill: tuple, icon_size: float | None = None,
                icon_color: tuple | None = None, gap: float = 5) -> None:
@@ -265,9 +283,11 @@ def _summary_counts(c: Canvas, cx: float, cy: float, groups: list[tuple[str, str
             x += sep
 
 
-def page_screen(snap: dict, now: _dt.datetime | None = None) -> Image.Image:
+def page_screen(snap: dict, now: _dt.datetime | None = None,
+                time_format: str = "12h") -> Image.Image:
     """The one monitoring screen: header, banner, four rings, down services."""
     now = now or _dt.datetime.now()
+    time_format = normalize_time_format(time_format)
     c = Canvas()
     health = snap["health"]
     level = health["level"]
@@ -277,7 +297,7 @@ def page_screen(snap: dict, now: _dt.datetime | None = None) -> Image.Image:
     # Header: uptime on the left, current time on the right (no hostname)
     c.icon("clock", 14, 12, 20, MUTED)
     c.text(28, 12, fmt_uptime(snap["uptime"]), "medium", 13, TEXT, anchor="lm")
-    c.text(W - 8, 12, now.strftime("%H:%M"), "bold", 14, TEXT, anchor="rm")
+    c.text(W - 8, 12, fmt_time(now, time_format), "bold", 14, TEXT, anchor="rm")
 
     # Status banner directly under the header
     c.rrect((5, 24, W - 5, 50), radius=8, fill=LEVEL_FILL[level], outline=color)
@@ -328,9 +348,10 @@ def page_screen(snap: dict, now: _dt.datetime | None = None) -> Image.Image:
     return c.finish()
 
 
-def render_pages(snap: dict, now: _dt.datetime | None = None) -> list[tuple[str, Image.Image]]:
+def render_pages(snap: dict, now: _dt.datetime | None = None,
+                 time_format: str = "12h") -> list[tuple[str, Image.Image]]:
     """Return the single screen as a one-element list for the app loop."""
-    return [("screen", page_screen(snap, now))]
+    return [("screen", page_screen(snap, now, time_format))]
 
 
 def encode_jpeg(img: Image.Image, max_bytes: int = 60000) -> bytes:

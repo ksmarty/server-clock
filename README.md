@@ -8,7 +8,7 @@ It runs as a single container on the server, reads host metrics from a read-only
 
 Everything fits on **one screen** (refreshed every 5 s by default):
 
-- **Header** — uptime with a clock icon on the left and the current time on the right.
+- **Header** — uptime with a clock icon on the left and the current time on the right (12-hour AM/PM by default; set `TIME_FORMAT=24h` for 24-hour time).
 - **Status banner** — directly under the header: `ALL OK`, `WARNING`, `PROBLEM`, or `N SERVICES DOWN`.
 - **Ring gauges** — four compact cards in one row, each with a thin icon-labelled ring and only the large value underneath: CPU usage, memory used, fullest disk, and temperature (or swap when no temperature sensor is present). Memory only turns amber above 95% (red above 98%); CPU warns at 75% / 90%, disk at 80% / 90% and temperature at 75°C / 85°C.
 - **Down services only** — the lower panel lists only services that are currently down or unhealthy, from Uptime Kuma monitors and Docker containers, with Heroicons for Kuma checks vs. Docker containers. When everything is healthy it shows a single `ALL SERVICES UP` line (no separate "ALL UP" header) instead of a wall of green rows. If more than six services are down, it shows five plus `+N more`.
@@ -80,6 +80,7 @@ Every deployment-specific value is an environment variable; see `.env.example` f
 | `KUMA_URL` | `http://localhost:3001` | Uptime Kuma base URL |
 | `KUMA_PAGE` | `main` | Public status page slug |
 | `TZ` | `UTC` (in the container/Compose) | IANA timezone for the clock header, e.g. `America/New_York` |
+| `TIME_FORMAT` | `12h` | Clock time format: `12h` (AM/PM) or `24h` (also accepts `12` and `24`) |
 | `PAGE_INTERVAL` | `5` | Seconds between screen refreshes |
 | `CLOCK_TIMEOUT` | `10` | HTTP timeout in seconds for clock calls |
 | `RESTORE_ON_EXIT` | `true` | Restore clock theme/album when the container stops |

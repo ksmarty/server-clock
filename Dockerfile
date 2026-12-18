@@ -27,7 +27,8 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PIP_NO_CACHE_DIR=1 \
     HOST_ROOT=/host \
     DOCKER_SOCK=/var/run/docker.sock \
-    TZ=UTC
+    TZ=UTC \
+    TIME_FORMAT=12h
 
 # Pillow publishes manylinux wheels for both amd64 and arm64, so this installs
 # without a compiler or libjpeg/libfreetype build dependencies.

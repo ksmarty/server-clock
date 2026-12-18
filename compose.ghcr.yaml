@@ -32,6 +32,7 @@ services:
       KUMA_URL: ${KUMA_URL:-http://localhost:3001}
       KUMA_PAGE: ${KUMA_PAGE:-main}
       TZ: ${TZ:-UTC}
+      TIME_FORMAT: ${TIME_FORMAT:-12h}
       PAGE_INTERVAL: ${PAGE_INTERVAL:-5}
       CLOCK_TIMEOUT: ${CLOCK_TIMEOUT:-10}
       RESTORE_ON_EXIT: ${RESTORE_ON_EXIT:-true}

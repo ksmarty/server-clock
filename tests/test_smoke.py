@@ -19,7 +19,7 @@ sys.path.insert(0, ROOT)
 from app import resolve_timezone  # noqa: E402
 from collector import evaluate_health, mock_snapshot, _short_uptime  # noqa: E402
 from device import ClockError, UltraClock  # noqa: E402
-from render import _down_services, encode_jpeg, render_pages  # noqa: E402
+from render import _down_services, encode_jpeg, fmt_time, normalize_time_format, render_pages  # noqa: E402
 
 
 class MockClock(http.server.BaseHTTPRequestHandler):
@@ -163,6 +163,22 @@ class CollectorAndRenderTest(unittest.TestCase):
         self.assertIsNone(resolve_timezone(None))
         with self.assertRaises(ValueError):
             resolve_timezone("Not/A_Real_Zone")
+
+    def test_time_format(self):
+        self.assertEqual(normalize_time_format(None), "12h")
+        self.assertEqual(normalize_time_format("12h"), "12h")
+        self.assertEqual(normalize_time_format("24h"), "24h")
+        self.assertEqual(normalize_time_format("24"), "24h")
+        with self.assertRaises(ValueError):
+            normalize_time_format("military")
+        midnight = dt.datetime(2026, 1, 15, 0, 5)
+        noon = dt.datetime(2026, 1, 15, 12, 5)
+        afternoon = dt.datetime(2026, 1, 15, 13, 7)
+        self.assertEqual(fmt_time(midnight), "12:05 AM")
+        self.assertEqual(fmt_time(noon), "12:05 PM")
+        self.assertEqual(fmt_time(afternoon), "1:07 PM")
+        self.assertEqual(fmt_time(midnight, "24h"), "00:05")
+        self.assertEqual(fmt_time(afternoon, "24h"), "13:07")
 
     def test_only_down_services_are_listed(self):
         snap = mock_snapshot()

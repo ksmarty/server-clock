@@ -14,7 +14,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from collector import Collector, mock_snapshot
 from device import ClockError, UltraClock
-from render import encode_jpeg, render_pages
+from render import encode_jpeg, normalize_time_format, render_pages
 
 logging.basicConfig(
     level=os.environ.get("LOG_LEVEL", "INFO").upper(),
@@ -55,12 +55,13 @@ def main() -> int:
 
     try:
         timezone = resolve_timezone(os.environ.get("TZ"))
+        time_format = normalize_time_format(os.environ.get("TIME_FORMAT"))
     except ValueError as exc:
         log.error("%s", exc)
         return 2
 
     if args.preview:
-        _preview(args.preview, mock_snapshot(), timezone)
+        _preview(args.preview, mock_snapshot(), timezone, time_format)
         return 0
     if args.preview_live:
         col = Collector(
@@ -72,7 +73,7 @@ def main() -> int:
         col.collect()
         time.sleep(1.5)
         snap = col.collect()
-        _preview(args.preview_live, snap, timezone)
+        _preview(args.preview_live, snap, timezone, time_format)
         return 0
 
     clock_url = os.environ.get("CLOCK_URL", "").strip().rstrip("/")
@@ -132,7 +133,7 @@ def main() -> int:
             time.sleep(interval)
             continue
         now = current_time(timezone)
-        name, img = render_pages(snap, now)[0]
+        name, img = render_pages(snap, now, time_format)[0]
         try:
             data = encode_jpeg(img)
             if original is None:
@@ -149,11 +150,12 @@ def main() -> int:
         time.sleep(max(0.2, interval - elapsed))
 
 
-def _preview(directory: str, snap: dict, timezone: ZoneInfo | None = None) -> None:
+def _preview(directory: str, snap: dict, timezone: ZoneInfo | None = None,
+             time_format: str = "12h") -> None:
     from PIL import Image
 
     os.makedirs(directory, exist_ok=True)
-    pages = render_pages(snap, current_time(timezone))
+    pages = render_pages(snap, current_time(timezone), time_format)
     thumbs = []
     for i, (name, img) in enumerate(pages):
         data = encode_jpeg(img)
