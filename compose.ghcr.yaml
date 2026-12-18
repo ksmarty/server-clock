@@ -31,6 +31,7 @@ services:
       CLOCK_URL: ${CLOCK_URL:-http://clock.local}
       KUMA_URL: ${KUMA_URL:-http://localhost:3001}
       KUMA_PAGE: ${KUMA_PAGE:-main}
+      TZ: ${TZ:-UTC}
       PAGE_INTERVAL: ${PAGE_INTERVAL:-5}
       CLOCK_TIMEOUT: ${CLOCK_TIMEOUT:-10}
       RESTORE_ON_EXIT: ${RESTORE_ON_EXIT:-true}
@@ -45,8 +46,6 @@ services:
       # Docker Engine API, read-only. Host path is configurable for rootless or
       # non-default sockets.
       - ${DOCKER_SOCK_PATH:-/var/run/docker.sock}:/var/run/docker.sock:ro
-      # Use the server's local timezone for the clock header.
-      - /etc/localtime:/etc/localtime:ro
 
     # Lets KUMA_URL=http://host.docker.internal:3001 reach a Kuma instance on
     # the Docker host when it is not on this Compose network.

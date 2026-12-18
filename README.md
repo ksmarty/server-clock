@@ -33,7 +33,6 @@ services:
     volumes:
       - /:/host:ro
       - /var/run/docker.sock:/var/run/docker.sock:ro
-      - /etc/localtime:/etc/localtime:ro
     extra_hosts:
       - "host.docker.internal:host-gateway"
 ```
@@ -42,6 +41,7 @@ services:
 cat > .env <<'EOF'
 CLOCK_URL=http://clock.local
 KUMA_URL=http://host.docker.internal:3001
+TZ=America/New_York
 EOF
 docker compose up -d
 docker compose logs -f server-clock
@@ -79,6 +79,7 @@ Every deployment-specific value is an environment variable; see `.env.example` f
 | `CLOCK_URL` | `http://clock.local` in compose; **required** by the app | SmallTV Ultra base URL (e.g. `http://clock.local` or a LAN address) |
 | `KUMA_URL` | `http://localhost:3001` | Uptime Kuma base URL |
 | `KUMA_PAGE` | `main` | Public status page slug |
+| `TZ` | `UTC` (in the container/Compose) | IANA timezone for the clock header, e.g. `America/New_York` |
 | `PAGE_INTERVAL` | `5` | Seconds between screen refreshes |
 | `CLOCK_TIMEOUT` | `10` | HTTP timeout in seconds for clock calls |
 | `RESTORE_ON_EXIT` | `true` | Restore clock theme/album when the container stops |
@@ -89,6 +90,7 @@ Every deployment-specific value is an environment variable; see `.env.example` f
 
 Notes:
 
+- `TZ` accepts any IANA zone name (for example `America/New_York`, `Europe/London`, or `UTC`). The image includes the timezone database, so no host `/etc/localtime` mount is needed. If `TZ` is unset when running outside Compose, the host's local time is used.
 - Inside a container, `KUMA_URL=http://host.docker.internal:3001` reaches a Kuma instance on the same host when the service is not on the Compose network (the compose file maps `host.docker.internal` to the host gateway).
 - `KUMA_URL` can also point at a container/service name on a shared Docker network.
 

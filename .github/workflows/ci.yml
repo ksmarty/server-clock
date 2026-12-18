@@ -28,7 +28,7 @@ jobs:
           python-version: '3.12'
 
       - name: Install dependencies
-        run: pip install "pillow>=11,<13"
+        run: pip install "pillow>=11,<13" tzdata
 
       - name: Compile check
         run: python -m compileall -q app.py collector.py render.py device.py tests

@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import datetime as dt
 import http.server
 import json
 import os
@@ -15,6 +16,7 @@ import urllib.parse
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 
+from app import resolve_timezone  # noqa: E402
 from collector import evaluate_health, mock_snapshot, _short_uptime  # noqa: E402
 from device import ClockError, UltraClock  # noqa: E402
 from render import _down_services, encode_jpeg, render_pages  # noqa: E402
@@ -149,6 +151,18 @@ class CollectorAndRenderTest(unittest.TestCase):
         data = encode_jpeg(img)
         self.assertLessEqual(len(data), 60000)
         self.assertTrue(data.startswith(b"\xff\xd8"))
+
+    def test_timezone_resolution(self):
+        tz = resolve_timezone("America/New_York")
+        self.assertIsNotNone(tz)
+        winter = dt.datetime(2026, 1, 15, 12, 30, tzinfo=dt.timezone.utc).astimezone(tz)
+        summer = dt.datetime(2026, 7, 15, 12, 30, tzinfo=dt.timezone.utc).astimezone(tz)
+        self.assertEqual(winter.strftime("%H:%M"), "07:30")
+        self.assertEqual(summer.strftime("%H:%M"), "08:30")
+        self.assertIsNone(resolve_timezone(""))
+        self.assertIsNone(resolve_timezone(None))
+        with self.assertRaises(ValueError):
+            resolve_timezone("Not/A_Real_Zone")
 
     def test_only_down_services_are_listed(self):
         snap = mock_snapshot()

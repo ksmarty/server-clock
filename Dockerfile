@@ -7,9 +7,9 @@
 #   docker run -d --name server-clock --read-only --tmpfs /tmp \
 #     --security-opt no-new-privileges:true \
 #     -v /:/host:ro -v /var/run/docker.sock:/var/run/docker.sock:ro \
-#     -v /etc/localtime:/etc/localtime:ro \
 #     -e CLOCK_URL=http://clock.local \
 #     -e KUMA_URL=http://host.docker.internal:3001 \
+#     -e TZ=America/New_York \
 #     server-clock
 #
 # Compose users: see docker-compose.yml and .env.example.
@@ -26,11 +26,14 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     PIP_NO_CACHE_DIR=1 \
     HOST_ROOT=/host \
-    DOCKER_SOCK=/var/run/docker.sock
+    DOCKER_SOCK=/var/run/docker.sock \
+    TZ=UTC
 
 # Pillow publishes manylinux wheels for both amd64 and arm64, so this installs
 # without a compiler or libjpeg/libfreetype build dependencies.
-RUN pip install --no-cache-dir "pillow>=11,<13"
+# tzdata supplies the IANA timezone database used by the TZ env var (e.g.
+# TZ=America/New_York); Pillow ships wheels for both target architectures.
+RUN pip install --no-cache-dir "pillow>=11,<13" tzdata
 
 WORKDIR /app
 COPY app.py collector.py render.py device.py ./

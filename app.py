@@ -10,6 +10,7 @@ import os
 import signal
 import sys
 import time
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from collector import Collector, mock_snapshot
 from device import ClockError, UltraClock
@@ -29,14 +30,37 @@ def env_bool(name: str, default: bool) -> bool:
     return raw.strip().lower() not in ("0", "false", "no", "off", "")
 
 
+def resolve_timezone(name: str | None) -> ZoneInfo | None:
+    """Resolve an IANA timezone name (the TZ env var); empty means system local time."""
+    if name is None:
+        return None
+    name = name.strip().lstrip(":")
+    if not name:
+        return None
+    try:
+        return ZoneInfo(name)
+    except (ZoneInfoNotFoundError, ValueError) as exc:
+        raise ValueError(f"unknown timezone in TZ: {name!r}") from exc
+
+
+def current_time(tz: ZoneInfo | None) -> dt.datetime:
+    return dt.datetime.now(tz) if tz is not None else dt.datetime.now()
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--preview", metavar="DIR", help="render the screen with sample data into DIR and exit")
     ap.add_argument("--preview-live", metavar="DIR", help="render the screen with live data into DIR and exit")
     args = ap.parse_args()
 
+    try:
+        timezone = resolve_timezone(os.environ.get("TZ"))
+    except ValueError as exc:
+        log.error("%s", exc)
+        return 2
+
     if args.preview:
-        _preview(args.preview, mock_snapshot())
+        _preview(args.preview, mock_snapshot(), timezone)
         return 0
     if args.preview_live:
         col = Collector(
@@ -48,7 +72,7 @@ def main() -> int:
         col.collect()
         time.sleep(1.5)
         snap = col.collect()
-        _preview(args.preview_live, snap)
+        _preview(args.preview_live, snap, timezone)
         return 0
 
     clock_url = os.environ.get("CLOCK_URL", "").strip().rstrip("/")
@@ -107,7 +131,7 @@ def main() -> int:
             log.exception("collection failed: %s", exc)
             time.sleep(interval)
             continue
-        now = dt.datetime.now()
+        now = current_time(timezone)
         name, img = render_pages(snap, now)[0]
         try:
             data = encode_jpeg(img)
@@ -125,11 +149,11 @@ def main() -> int:
         time.sleep(max(0.2, interval - elapsed))
 
 
-def _preview(directory: str, snap: dict) -> None:
+def _preview(directory: str, snap: dict, timezone: ZoneInfo | None = None) -> None:
     from PIL import Image
 
     os.makedirs(directory, exist_ok=True)
-    pages = render_pages(snap)
+    pages = render_pages(snap, current_time(timezone))
     thumbs = []
     for i, (name, img) in enumerate(pages):
         data = encode_jpeg(img)
