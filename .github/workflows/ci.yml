@@ -31,7 +31,7 @@ jobs:
         run: pip install "pillow>=11,<13" tzdata
 
       - name: Compile check
-        run: python -m compileall -q app.py collector.py render.py device.py tests
+        run: python -m compileall -q app.py collector.py render.py device.py tools tests
 
       - name: Smoke tests
         run: python tests/test_smoke.py
@@ -49,7 +49,9 @@ jobs:
           fi
 
       - name: Preview renders from a clean checkout
-        run: python app.py --preview preview/
+        run: |
+          python app.py --preview preview/
+          python tools/readme_screenshots.py
 
   docker:
     name: Docker build and smoke

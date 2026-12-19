@@ -4,6 +4,30 @@ A small always-on monitor for your Linux server that renders a single 240×240 d
 
 It runs as a single container on the server, reads host metrics from a read-only mount, talks to the local Docker Engine API and a public Uptime Kuma status page, and uploads a JPEG to the clock over your LAN.
 
+## Screenshots
+
+All states rendered from the same code with deterministic mock data (`python tools/readme_screenshots.py` regenerates them):
+
+| All OK | Warning |
+|:---:|:---:|
+| ![All OK](docs/screenshots/all-ok.png) | ![Warning](docs/screenshots/warning.png) |
+| Healthy host, every service up. | Amber thresholds: disk 81%, temperature 78°C; no services down. |
+
+| Problem | Services down |
+|:---:|:---:|
+| ![Problem](docs/screenshots/problem.png) | ![Services down](docs/screenshots/services-down.png) |
+| Red thresholds (memory 99%, disk 92%, temperature 87°C) with all services still up. | Kuma monitor outages, an unhealthy container, and an exited container. |
+
+| Offline | Many services down |
+|:---:|:---:|
+| ![Offline](docs/screenshots/offline.png) | ![Many services down](docs/screenshots/many-down.png) |
+| Uptime Kuma and Docker unreachable; no temperature sensor or swap (`n/a`). | More than six down: five rows plus `+4 more`, with the full count in the banner. |
+
+| Swap instead of temperature | No temperature sensor |
+|:---:|:---:|
+| ![Swap fallback](docs/screenshots/swap-fallback.png) | ![No temperature sensor](docs/screenshots/no-sensors.png) |
+| No temperature sensor: the fourth gauge shows swap usage instead. | No temperature sensor and no swap: `n/a`. |
+
 ## What it shows
 
 Everything fits on **one screen** (refreshed every 5 s by default):
@@ -141,8 +165,9 @@ No telemetry, over-the-air update, MQTT, analytics, or unknown cloud domains wer
 ## Development
 
 ```bash
-python -m compileall -q app.py collector.py render.py device.py
+python -m compileall -q app.py collector.py render.py device.py tools tests
 python tests/test_smoke.py
+python tools/readme_screenshots.py   # regenerate docs/screenshots/ for the README
 ```
 
 CI runs the smoke tests, a guard that no IPv4 literals are committed, and a clean Docker build of the image.
