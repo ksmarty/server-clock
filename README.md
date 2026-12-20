@@ -39,7 +39,7 @@ Everything fits on **one screen** (refreshed every 5 s by default):
 
 The screen is drawn at 4× resolution and downsampled (antialiased, area-averaged to avoid ringing) before JPEG encoding — this is still needed for smooth rings, rounded corners and icons; fonts do not change that. JPEGs are baseline 4:4:4 with all-ones quantization tables, so the 60 KB upload limit is met with near-lossless quality. Text is set in [Inter](https://rsms.me/inter/), and icons are 20×20 [Heroicons](https://heroicons.com) micro (solid) glyphs rendered at 20 px.
 
-If Uptime Kuma or Docker is unreachable, it appears in the down-services panel as `offline` instead of crashing. Missing temperature sensors or swap are handled gracefully.
+If Uptime Kuma or Docker is unreachable, it appears in the down-services panel as `offline` instead of crashing. Docker containers with the label `autostart.enable=true` (on the container or its image) are treated as intentionally shut down and are not counted as down or listed in the down-services panel. Missing temperature sensors or swap are handled gracefully.
 
 ## Quick start (simple Docker Compose)
 

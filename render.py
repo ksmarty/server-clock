@@ -206,7 +206,7 @@ def _down_items(snap: dict) -> list[tuple[str, str, str]]:
         items.append(("Docker", "offline", "docker"))
     else:
         for c in docker["containers"]:
-            if not c.get("bad"):
+            if c.get("ignored") or not c.get("bad"):
                 continue
             if c.get("health") == "unhealthy":
                 reason = "unhealthy"

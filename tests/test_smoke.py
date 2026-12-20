@@ -12,12 +12,13 @@ import sys
 import threading
 import unittest
 import urllib.parse
+from unittest.mock import patch
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 
 from app import resolve_timezone  # noqa: E402
-from collector import evaluate_health, mock_snapshot, _short_uptime  # noqa: E402
+from collector import _docker_containers, evaluate_health, mock_snapshot, _short_uptime  # noqa: E402
 from device import ClockError, UltraClock  # noqa: E402
 from render import _down_services, encode_jpeg, fmt_time, normalize_time_format, render_pages  # noqa: E402
 
@@ -179,6 +180,44 @@ class CollectorAndRenderTest(unittest.TestCase):
         self.assertEqual(fmt_time(afternoon), "1:07 PM")
         self.assertEqual(fmt_time(midnight, "24h"), "00:05")
         self.assertEqual(fmt_time(afternoon, "24h"), "13:07")
+
+    def test_autostart_labeled_containers_are_ignored(self):
+        containers = [
+            {"Names": ["/plex"], "State": "running", "Status": "Up 2 days", "Labels": {}},
+            {"Names": ["/stopped-by-label"], "State": "exited", "Status": "Exited (0) 1 hour ago",
+             "Labels": {"autostart.enable": "true"}},
+            {"Names": ["/stopped-by-image"], "State": "exited", "Status": "Exited (0) 1 hour ago",
+             "ImageID": "sha256:abc", "Labels": {}},
+            {"Names": ["/unhealthy-by-label"], "State": "running", "Status": "Up 1 day (unhealthy)",
+             "Labels": {"autostart.enable": "TRUE"}},
+        ]
+        images = [{"Id": "sha256:abc", "Labels": {"autostart.enable": "true"}}]
+
+        def fake_docker_get(_sock, path):
+            if path == "/containers/json?all=1":
+                return containers
+            if path == "/images/json":
+                return images
+            raise AssertionError(path)
+
+        with patch("collector._docker_get", side_effect=fake_docker_get):
+            out, err = _docker_containers("/var/run/docker.sock")
+        self.assertIsNone(err)
+        by_name = {c["name"]: c for c in out}
+        self.assertFalse(by_name["plex"]["ignored"])
+        self.assertTrue(by_name["stopped-by-label"]["ignored"])
+        self.assertTrue(by_name["stopped-by-image"]["ignored"])
+        self.assertTrue(by_name["unhealthy-by-label"]["ignored"])
+
+        snap = mock_snapshot()
+        snap["kuma"].update({"down": 0, "pending": 0})
+        snap["kuma"]["monitors"] = [m for m in snap["kuma"]["monitors"] if m["state"] != "down"]
+        snap["docker"]["containers"] = out
+        snap["disks"] = [d for d in snap["disks"] if d["pct"] < 80]
+        snap["mem"]["pct"] = 40.0
+        snap["temp"] = 45.0
+        self.assertEqual(_down_services(snap), [])
+        self.assertEqual(evaluate_health(snap)["level"], "ok")
 
     def test_only_down_services_are_listed(self):
         snap = mock_snapshot()

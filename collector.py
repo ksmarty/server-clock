@@ -99,11 +99,29 @@ def _short_uptime(status: str) -> str:
     return status[:14]
 
 
+def _label_is_true(labels: Any, key: str) -> bool:
+    if not isinstance(labels, dict):
+        return False
+    return str(labels.get(key, "")).strip().lower() == "true"
+
+
 def _docker_containers(sock_path: str) -> tuple[list[dict], str | None]:
     try:
         data = _docker_get(sock_path, "/containers/json?all=1")
     except Exception as exc:  # noqa: BLE001 - surfaced on display
         return [], str(exc)[:80]
+
+    # The autostart.enable label may be set on the container (Compose labels)
+    # or on the image itself; read image labels once so either form is honored.
+    image_labels: dict[str, Any] = {}
+    if data:
+        try:
+            for img in _docker_get(sock_path, "/images/json") or []:
+                if isinstance(img, dict) and img.get("Id"):
+                    image_labels[img["Id"]] = img.get("Labels") or {}
+        except Exception:  # noqa: BLE001 - container labels still work
+            image_labels = {}
+
     out = []
     for c in data:
         names = c.get("Names") or ["?"]
@@ -116,6 +134,10 @@ def _docker_containers(sock_path: str) -> tuple[list[dict], str | None]:
             health = "unhealthy"
         elif "(health: starting)" in status_text:
             health = "starting"
+        ignored = (
+            _label_is_true(c.get("Labels"), "autostart.enable")
+            or _label_is_true(image_labels.get(c.get("ImageID")), "autostart.enable")
+        )
         out.append({
             "name": names[0].lstrip("/"),
             "state": state,
@@ -124,6 +146,7 @@ def _docker_containers(sock_path: str) -> tuple[list[dict], str | None]:
             "short": _short_uptime(status_text),
             "bad": state not in ("running",) or health == "unhealthy",
             "warn": health == "starting" or state == "paused",
+            "ignored": ignored,
         })
     # problems first, then running, then the rest; alphabetical within groups
     def key(c: dict) -> tuple:
@@ -457,8 +480,9 @@ def evaluate_health(snap: dict) -> dict:
     if docker["error"]:
         issues.append("Docker offline")
     else:
-        down = [c for c in docker["containers"] if c["state"] != "running"]
-        unhealthy = [c for c in docker["containers"] if c["health"] == "unhealthy"]
+        tracked = [c for c in docker["containers"] if not c.get("ignored")]
+        down = [c for c in tracked if c["state"] != "running"]
+        unhealthy = [c for c in tracked if c["health"] == "unhealthy"]
         if down:
             issues.append(f"{len(down)} container down")
         if unhealthy:
